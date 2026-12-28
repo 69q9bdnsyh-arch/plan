@@ -195,6 +195,7 @@ const dagit=(bors,baks,ilk,butce,str)=>{
   bors.forEach((b,i)=>{const kalanBorc=baks[i]-od[i];if(kalanBorc<=0.5)return;
    let skor;
    if(str==='kartopu')skor=-kalanBorc;
+   else if(str==='sira')skor=-i;
    else{const a=Math.min(ad,kalanBorc);skor=(faizHes(b,baks[i],od[i],asg[i])-faizHes(b,baks[i],od[i]+a,asg[i]))/a;
     if(str==='akilli'){const sonraki=kalanBorc-a;const r1=oran(b,kalanBorc),r2=oran(b,Math.max(0,sonraki));if(r2<r1)skor+=.002}}
    if(skor>eniyi){eniyi=skor;en=i}});
@@ -234,7 +235,7 @@ const alanlar=()=>{['maas','maas2','ek','vergi','d1','d2','butce'].forEach(k=>{c
 const giderCiz=()=>{$('giderler').innerHTML=S.giderler.map((g,i)=>`<div class="gd"><input aria-label="Gider adı" data-g="${i}" data-f="ad" value="${esc(g.ad)}"><input aria-label="Tutar" type="number" inputmode="decimal" data-g="${i}" data-f="tutar" value="${esc(g.tutar)}"><button class="mini" data-gsil="${i}" aria-label="Sil">×</button></div>`).join('')};
 const TUR={kart:'Kredi kartı',kmh:'KMH (ek hesap)',kredi:'Kredi'};
 const borcCiz=()=>{$('borclar').innerHTML=S.borclar.map((b,i)=>`<div class="kart">
- <div class="bas"><input aria-label="Borç adı" data-b="${i}" data-f="ad" value="${esc(b.ad)}"><button class="mini" data-bsil="${i}">Sil</button></div>
+ <div class="bas"><span style="font-weight:800;color:var(--red)">${i+1}.</span><input aria-label="Borç adı" data-b="${i}" data-f="ad" value="${esc(b.ad)}"><span style="flex:1"></span>${i?`<button class="mini" data-yukari="${i}" aria-label="Yukarı taşı">↑</button>`:''}<button class="mini" data-bsil="${i}">Sil</button></div>
  <div class="row">
   <div><label>Tür</label><select data-b="${i}" data-f="tur">${Object.entries(TUR).map(([k,v])=>`<option value="${k}"${b.tur===k?' selected':''}>${v}</option>`).join('')}</select></div>
   <div><label>Borç (TL)</label><input type="number" inputmode="decimal" data-b="${i}" data-f="borc" value="${esc(b.borc)}"></div>
@@ -249,7 +250,7 @@ const borcCiz=()=>{$('borclar').innerHTML=S.borclar.map((b,i)=>`<div class="kart
  </div>
  ${b.tur==='kart'?`<div style="margin-top:10px"><label>Gelecek taksitler (ad, aylık tutar, kalan ay)</label>${(b.taksitler||[]).map((t,j)=>`<div class="tk"><input aria-label="Taksit adı" data-b="${i}" data-t="${j}" data-f="ad" value="${esc(t.ad)}"><input aria-label="Aylık tutar" type="number" inputmode="decimal" data-b="${i}" data-t="${j}" data-f="tutar" value="${esc(t.tutar)}"><input aria-label="Kalan ay" type="number" inputmode="numeric" data-b="${i}" data-t="${j}" data-f="kalan" value="${esc(t.kalan)}"><button class="mini" data-tsil="${i}-${j}" aria-label="Sil">×</button></div>`).join('')}<button class="mini" data-tekle="${i}" style="margin-top:6px">+ Taksit</button></div>`:''}
 </div>`).join('')};
-const STR={akilli:['En az faiz','Önce asgarileri öder, kalan parayı en çok faiz kesen borca verir. Faiz dilimini düşürecek ödemeleri öne alır. Matematiksel olarak en ucuzu.'],kartopu:['Kartopu','Önce asgarileri öder, kalanı en küçük borca verir. Biraz daha pahalı ama borçlar tek tek kapandıkça motive eder.'],asg:['Sadece asgari','Karşılaştırma için: her ay yalnızca asgariyi ödersen ne olur.']};
+const STR={sira:['Benim sıram','Önce bütün asgarileri öder, kalan parayı listedeki sırayla verir: ilk borç bitince sıradakine geçer. Sırayı kartlardaki ↑ ile değiştir.'],akilli:['En az faiz','Önce asgarileri öder, kalan parayı en çok faiz kesen borca verir. Faiz dilimini düşürecek ödemeleri öne alır. Matematiksel olarak en ucuzu.'],kartopu:['Kartopu','Önce asgarileri öder, kalanı en küçük borca verir. Biraz daha pahalı ama borçlar tek tek kapandıkça motive eder.'],asg:['Sadece asgari','Karşılaştırma için: her ay yalnızca asgariyi ödersen ne olur.']};
 const stratCiz=()=>{$('strat').innerHTML=Object.entries(STR).map(([k,v])=>`<button aria-pressed="${S.strateji===k}" data-s="${k}">${v[0]}</button>`).join('');$('stratnot').textContent=STR[S.strateji][1]};
 
 const sonuc=()=>{
@@ -322,6 +323,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(t.id==='gekle'){S.giderler.push({ad:'',tutar:''});kaydet();giderCiz();sonuc()}
  else if(d.gsil){S.giderler.splice(+d.gsil,1);kaydet();giderCiz();sonuc()}
  else if(t.id==='bekle'){S.borclar.push({id:uid(),ad:'Yeni borç',tur:'kart',borc:'',limit:'',taksitler:[]});kaydet();hepsi()}
+ else if(d.yukari){const i=+d.yukari;[S.borclar[i-1],S.borclar[i]]=[S.borclar[i],S.borclar[i-1]];kaydet();hepsi()}
  else if(d.bsil){S.borclar.splice(+d.bsil,1);kaydet();hepsi()}
  else if(d.tekle){(S.borclar[d.tekle].taksitler??=[]).push({ad:'',tutar:'',kalan:''});kaydet();borcCiz();sonuc()}
  else if(d.tsil){const[a,b]=d.tsil.split('-');S.borclar[a].taksitler.splice(+b,1);kaydet();borcCiz();sonuc()}
