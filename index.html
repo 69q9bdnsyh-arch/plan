@@ -173,6 +173,7 @@ const kartHar=()=>S.borclar.reduce((a,b)=>a+(b.tur==='kart'?n(b.yeni):0),0);
 const aylikButce=m=>(m>0&&S.maas2!==''&&S.maas2!=null?n(S.maas2):n(S.maas))+n(S.ek)+(S.tekGelir||[]).filter(g=>n(g.ay)===m).reduce((a,g)=>a+n(g.tutar),0)-giderTop();
 const bugun=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const sonKesim=b=>{const g=n(b.kesim)||1,d=new Date();let k=new Date(d.getFullYear(),d.getMonth(),g);if(k>d)k=new Date(d.getFullYear(),d.getMonth()-1,g);return k};
+const yeniT=b=>{if(b.yeni!==''&&b.yeni!=null&&n(b.yeni)>0)return n(b.yeni);const s=Date.now()-30*864e5;return (S.harcamalar||[]).filter(h=>h.kart===b.id&&new Date(h.tarih+'T12:00')>s).reduce((a,h)=>a+n(h.tutar),0)};
 const donemHar=b=>{const k=sonKesim(b);return (S.harcamalar||[]).filter(h=>h.kart===b.id&&new Date(h.tarih+'T12:00')>k).reduce((a,h)=>a+n(h.tutar),0)};
 
 // bir ay için asgari
@@ -224,7 +225,7 @@ const simule=(str,ilkOdeme,sadeceAsg)=>{
   aylar.push({bak:baks.slice(),od:r.od,asg:r.asg,faiz,yetmedi:r.yetmedi});
   baks=bors.map((b,i)=>{let x=Math.max(0,baks[i]-r.od[i])+faiz[i];
    tks[i].forEach(t=>{if(t.kalan>0){x+=t.tutar;t.kalan--}});
-   if(b.tur==='kart')x+=m===0?Math.max(donemHar(b),0)+(donemHar(b)>0?0:n(b.yeni)):n(b.yeni);return Math.max(0,x)});
+   if(b.tur==='kart')x+=m===0?Math.max(donemHar(b),yeniT(b)):yeniT(b);return Math.max(0,x)});
   if(sadeceAsg&&m>=119)bitis=null}
  return{aylar,topFaiz,bitis}};
 
@@ -247,7 +248,7 @@ const borcCiz=()=>{$('borclar').innerHTML=S.borclar.map((b,i)=>`<div class="kart
   ${b.tur==='kart'?`<div><label>Limit</label><input type="number" inputmode="decimal" data-b="${i}" data-f="limit" value="${esc(b.limit)}"></div>
   <div><label>Asgari (ekstreden)</label><input type="number" inputmode="decimal" data-b="${i}" data-f="asgari" value="${esc(b.asgari)}" placeholder="${Math.round(n(b.borc)*asgOran(b))}"></div>
   <div><label>Asgari oranı %</label><input type="number" inputmode="decimal" data-b="${i}" data-f="asgOran" value="${esc(b.asgOran)}" placeholder="${Math.round(asgOran(b)*100)}"></div>
-  <div><label>Ayda yeni harcama</label><input type="number" inputmode="decimal" data-b="${i}" data-f="yeni" value="${esc(b.yeni)}" placeholder="0"></div>`:''}
+  <div><label>Ayda yeni harcama (boş = defterden son 30 gün)</label><input type="number" inputmode="decimal" data-b="${i}" data-f="yeni" value="${esc(b.yeni)}" placeholder="${Math.round(yeniT(b))||0} (defterden)"></div>`:''}
   ${b.tur==='kredi'?`<div><label>Aylık taksit</label><input type="number" inputmode="decimal" data-b="${i}" data-f="taksitTutar" value="${esc(b.taksitTutar)}"></div>`:''}
   <div><label>Aylık faiz % ${b.tur==='kredi'?'':'(boş = otomatik)'}</label><input type="number" step="0.01" inputmode="decimal" data-b="${i}" data-f="faiz" value="${esc(b.faiz)}" placeholder="${b.tur==='kredi'?'':oran(b,n(b.borc))}"></div>
   <div><label>Son ödeme</label><input data-b="${i}" data-f="son" value="${esc(b.son)}" placeholder="7 Ocak"></div>
