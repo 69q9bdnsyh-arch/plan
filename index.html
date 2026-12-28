@@ -89,6 +89,10 @@ footer{color:var(--mut);font-size:13px;padding:10px 0 40px}
   <div><label for="maas2">Sonraki aylar net maaş</label><input id="maas2" type="number" inputmode="decimal"></div>
   <div><label for="ek">Ek gelir</label><input id="ek" type="number" inputmode="decimal"></div>
  </div>
+ <h3 style="margin-top:14px">Tek seferlik gelirler</h3>
+ <p class="alt">Belli bir ay gelecek para: prim, borç geri dönüşü, ek ödeme.</p>
+ <div id="tekler"></div>
+ <button class="mini" id="tekle" style="margin-top:8px">+ Gelir ekle</button>
  <h3 style="margin-top:14px">Aylık giderler</h3>
  <p class="alt">Sadece nakit ya da banka kartıyla ödediklerin. Kredi kartıyla ödediklerini (fatura, abonelik) aşağıdaki harcama defterine yaz, kart borcuna eklenir.</p>
  <div id="giderler"></div>
@@ -141,7 +145,7 @@ footer{color:var(--mut);font-size:13px;padding:10px 0 40px}
 <script>
 {
 const AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-const VARS={maas:0,maas2:'',ek:0,harcamalar:[],giderler:[{ad:'Kira',tutar:0},{ad:'Aidat',tutar:0},{ad:'Market ve yemek',tutar:0},{ad:'Benzin',tutar:0}],
+const VARS={maas:0,maas2:'',ek:0,tekGelir:[],harcamalar:[],giderler:[{ad:'Kira',tutar:0},{ad:'Aidat',tutar:0},{ad:'Market ve yemek',tutar:0},{ad:'Benzin',tutar:0}],
  strateji:'akilli',vergi:30,d1:30000,d2:180000,butce:null,basAy:0,basYil:2027,
  borclar:[],buay:{},kredi:{tutar:0,faiz:2.94,vade:24,masraf:0}};
 const KEY='borc-plan-v1';
@@ -166,7 +170,7 @@ const asgOran=b=>b.asgOran!==''&&b.asgOran!=null&&n(b.asgOran)>0?n(b.asgOran)/10
 const vg=()=>1+n(S.vergi)/100;
 const giderTop=()=>S.giderler.reduce((a,g)=>a+n(g.tutar),0);
 const kartHar=()=>S.borclar.reduce((a,b)=>a+(b.tur==='kart'?n(b.yeni):0),0);
-const aylikButce=m=>(m>0&&S.maas2!==''&&S.maas2!=null?n(S.maas2):n(S.maas))+n(S.ek)-giderTop();
+const aylikButce=m=>(m>0&&S.maas2!==''&&S.maas2!=null?n(S.maas2):n(S.maas))+n(S.ek)+(S.tekGelir||[]).filter(g=>n(g.ay)===m).reduce((a,g)=>a+n(g.tutar),0)-giderTop();
 const bugun=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const sonKesim=b=>{const g=n(b.kesim)||1,d=new Date();let k=new Date(d.getFullYear(),d.getMonth(),g);if(k>d)k=new Date(d.getFullYear(),d.getMonth()-1,g);return k};
 const donemHar=b=>{const k=sonKesim(b);return (S.harcamalar||[]).filter(h=>h.kart===b.id&&new Date(h.tarih+'T12:00')>k).reduce((a,h)=>a+n(h.tutar),0)};
@@ -232,6 +236,7 @@ const alanlar=()=>{['maas','maas2','ek','vergi','d1','d2','butce'].forEach(k=>{c
  $('butce').placeholder=Math.round(aylikButce(0));
  $('maas2').placeholder=S.maas||'';
  ['tutar','faiz','vade','masraf'].forEach(k=>{const e=$('k'+k);if(document.activeElement!==e)e.value=S.kredi[k]??''})};
+const tekCiz=()=>{$('tekler').innerHTML=(S.tekGelir||[]).map((g,i)=>`<div class="tk"><input aria-label="Gelir adı" data-tg="${i}" data-f="ad" value="${esc(g.ad)}"><input aria-label="Tutar" type="number" inputmode="decimal" data-tg="${i}" data-f="tutar" value="${esc(g.tutar)}"><select aria-label="Ay" data-tg="${i}" data-f="ay">${Array.from({length:12},(_,m)=>`<option value="${m}"${n(g.ay)===m?' selected':''}>${ayAd(m)}</option>`).join('')}</select><button class="mini" data-tgsil="${i}" aria-label="Sil">×</button></div>`).join('')};
 const giderCiz=()=>{$('giderler').innerHTML=S.giderler.map((g,i)=>`<div class="gd"><input aria-label="Gider adı" data-g="${i}" data-f="ad" value="${esc(g.ad)}"><input aria-label="Tutar" type="number" inputmode="decimal" data-g="${i}" data-f="tutar" value="${esc(g.tutar)}"><button class="mini" data-gsil="${i}" aria-label="Sil">×</button></div>`).join('')};
 const TUR={kart:'Kredi kartı',kmh:'KMH (ek hesap)',kredi:'Kredi'};
 const borcCiz=()=>{$('borclar').innerHTML=S.borclar.map((b,i)=>`<div class="kart">
@@ -285,7 +290,7 @@ const sonuc=()=>{
   <div><b>${tl(ana.topFaiz)}</b><span>Toplam ödenecek faiz</span></div>
   <div class="g"><b>${tl(Math.max(0,asg.topFaiz-akilli.topFaiz))}</b><span>"En az faiz" yolu, sadece asgariye göre kazancın</span></div>`;
  const bitAy=ana.bitis??ana.aylar.length;
- $('plannot').textContent=aylikButce(1)<=0?'Önce gelir ve giderleri gir: aylık bütçe sıfır ya da eksi görünüyor.':`Borca giden para: bu ay ${tl(aylikButce(0))}, sonraki aylar ${tl(aylikButce(1))} (gelir − nakit giderler). Kartla yaptığın harcamalar kart borcuna eklenir. Borç ${ana.bitis!=null?ana.bitis+' ayda':'bu bütçeyle 10 yılda bile'} biter.`;
+ $('plannot').textContent=aylikButce(1)<=0?'Önce gelir ve giderleri gir: aylık bütçe sıfır ya da eksi görünüyor.':`Borca giden para: ${ayAd(0)} ${tl(aylikButce(0))}, ${ayAd(1)} ${tl(aylikButce(1))}, sonrası ayda ${tl(aylikButce(2))} (gelir − nakit giderler). Kartla yaptığın harcamalar kart borcuna eklenir. Borç ${ana.bitis!=null?ana.bitis+' ayda':'bu bütçeyle 10 yılda bile'} biter.`;
  const mx=Math.max(1,...ana.aylar.map(a=>a.bak.reduce((x,y)=>x+y,0)));
  $('grafik').innerHTML=ana.aylar.slice(0,Math.min(bitAy,36)).map((a,m)=>{const t=a.bak.reduce((x,y)=>x+y,0),f=a.faiz.reduce((x,y)=>x+y,0);return`<div class="bar"><span>${ayAd(m).replace(/ 20/,' ’')}</span><span style="display:flex"><i style="width:${t/mx*100}%"></i><i class="f" style="width:${f/mx*100}%"></i></span><span>${tl(t)}</span></div>`}).join('')+(bitAy>36?'<p class="alt">İlk 36 ay gösteriliyor.</p>':'')+'<p class="alt">Kırmızı: ay başı borç · Sarı: o ay yanan faiz</p>';
  $('plan').innerHTML=`<thead><tr><th class="name">Ay</th>${bors.map(b=>`<th>${esc(b.ad)}</th>`).join('')}<th>Toplam ödeme</th><th>Faiz</th><th>Kalan borç</th></tr></thead><tbody>${ana.aylar.slice(0,Math.min(bitAy,60)).map((a,m)=>{const od=a.od.reduce((x,y)=>x+y,0),f=a.faiz.reduce((x,y)=>x+y,0),kal=a.bak.reduce((x,y)=>x+y,0)-od;return`<tr><td class="name">${ayAd(m)}</td>${a.od.map((o,i)=>`<td title="Borç ${tl(a.bak[i])}">${o>0.5?tl(o):'–'}</td>`).join('')}<td><b>${tl(od)}</b></td><td class="bad">${tl(f)}</td><td>${tl(Math.max(0,kal))}</td></tr>`}).join('')}</tbody>`;
@@ -306,7 +311,7 @@ const harCiz=()=>{const kartlar=S.borclar.filter(b=>b.tur==='kart');const sec=$(
  $('hozet').innerHTML='<div class="big" style="margin:0">'+kartlar.map(b=>{const k=sonKesim(b);return`<div><b>${tl(donemHar(b))}</b><span>${esc(b.ad)}: ${k.getDate()} ${AY[k.getMonth()]} kesiminden beri${n(b.limit)?` · boş limit ~${tl(Math.max(0,n(b.limit)-n(b.borc)-donemHar(b)-(b.taksitler||[]).reduce((x,t)=>x+n(t.tutar)*n(t.kalan),0)))}`:''}</span></div>`}).join('')+'</div>';
  const L=(S.harcamalar||[]).slice().sort((a,b)=>b.tarih.localeCompare(a.tarih)).slice(0,60);
  $('hlist').innerHTML=L.length?`<thead><tr><th>Tarih</th><th>Kart</th><th>Ne için</th><th>Tutar</th><th></th></tr></thead><tbody>${L.map(h=>`<tr><td>${esc(h.tarih.split('-').reverse().join('.'))}</td><td>${esc((S.borclar.find(b=>b.id===h.kart)||{}).ad||'?')}</td><td style="text-align:left;white-space:normal">${esc(h.ack)}</td><td>${tl(n(h.tutar))}</td><td><button class="mini" data-hsil="${esc(h.id)}" aria-label="Sil">×</button></td></tr>`).join('')}</tbody>`:''};
-const hepsi=()=>{alanlar();giderCiz();borcCiz();stratCiz();harCiz();sonuc()};
+const hepsi=()=>{alanlar();tekCiz();giderCiz();borcCiz();stratCiz();harCiz();sonuc()};
 const sadeceSonuc=()=>{kaydet();alanlar();harCiz();sonuc();
  document.querySelectorAll('[data-f=asgari]').forEach(e=>{const b=S.borclar[e.dataset.b];if(b)e.placeholder=Math.round(n(b.borc)*asgOran(b))})};
 
@@ -314,12 +319,15 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(['maas','maas2','ek','vergi','d1','d2','butce'].includes(t.id)){S[t.id]=t.value;return sadeceSonuc()}
  if(t.id.startsWith('k')&&['ktutar','kfaiz','kvade','kmasraf'].includes(t.id)){S.kredi[t.id.slice(1)]=t.value;return sadeceSonuc()}
  if(d.g!=null){S.giderler[d.g][d.f]=t.value;return sadeceSonuc()}
+ if(d.tg!=null){S.tekGelir[d.tg][d.f]=t.value;return sadeceSonuc()}
  if(d.od!=null){S.buay[d.od]=t.value;kaydet();const pos=t.selectionStart;sonuc();const yeni=document.querySelector(`[data-od="${d.od}"]`);if(yeni){yeni.focus();try{yeni.setSelectionRange(pos,pos)}catch(x){}}return}
  if(d.b!=null){const b=S.borclar[d.b];if(d.t!=null)b.taksitler[d.t][d.f]=t.value;else b[d.f]=t.value;
   if(d.f==='tur'){kaydet();return hepsi()}return sadeceSonuc()}});
 document.addEventListener('change',e=>{if(e.target.dataset.f==='tur'){S.borclar[e.target.dataset.b].tur=e.target.value;kaydet();hepsi()}});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
  if(d.s){S.strateji=d.s;kaydet();stratCiz();sonuc()}
+ else if(t.id==='tekle'){(S.tekGelir??=[]).push({ad:'',tutar:'',ay:'0'});kaydet();tekCiz();sonuc()}
+ else if(d.tgsil){S.tekGelir.splice(+d.tgsil,1);kaydet();tekCiz();sonuc()}
  else if(t.id==='gekle'){S.giderler.push({ad:'',tutar:''});kaydet();giderCiz();sonuc()}
  else if(d.gsil){S.giderler.splice(+d.gsil,1);kaydet();giderCiz();sonuc()}
  else if(t.id==='bekle'){S.borclar.push({id:uid(),ad:'Yeni borç',tur:'kart',borc:'',limit:'',taksitler:[]});kaydet();hepsi()}
