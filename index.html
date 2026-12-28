@@ -223,6 +223,7 @@ const simule=(str,ilkOdeme,sadeceAsg)=>{
   const faiz=bors.map((b,i)=>faizHes(b,baks[i],r.od[i],r.asg[i]));
   topFaiz+=faiz.reduce((a,x)=>a+x,0);
   aylar.push({bak:baks.slice(),od:r.od,asg:r.asg,faiz,yetmedi:r.yetmedi});
+  if(baks.every((x,i)=>x-r.od[i]<1)&&tks.every(l=>l.every(t=>t.kalan<=0))){bitis=m+1;break}
   baks=bors.map((b,i)=>{let x=Math.max(0,baks[i]-r.od[i])+faiz[i];
    tks[i].forEach(t=>{if(t.kalan>0){x+=t.tutar;t.kalan--}});
    if(b.tur==='kart')x+=m===0?Math.max(donemHar(b),yeniT(b)):yeniT(b);return Math.max(0,x)});
@@ -291,7 +292,7 @@ const sonuc=()=>{
   <div><b>${tl(ana.topFaiz)}</b><span>Toplam ödenecek faiz</span></div>
   <div class="g"><b>${tl(Math.max(0,asg.topFaiz-akilli.topFaiz))}</b><span>"En az faiz" yolu, sadece asgariye göre kazancın</span></div>`;
  const bitAy=ana.bitis??ana.aylar.length;
- $('plannot').textContent=aylikButce(1)<=0?'Önce gelir ve giderleri gir: aylık bütçe sıfır ya da eksi görünüyor.':`Borca giden para: ${ayAd(0)} ${tl(aylikButce(0))}, ${ayAd(1)} ${tl(aylikButce(1))}, sonrası ayda ${tl(aylikButce(2))} (gelir − nakit giderler). Kartla yaptığın harcamalar kart borcuna eklenir. Borç ${ana.bitis!=null?ana.bitis+' ayda':'bu bütçeyle 10 yılda bile'} biter.`;
+ $('plannot').textContent=aylikButce(1)<=0?'Önce gelir ve giderleri gir: aylık bütçe sıfır ya da eksi görünüyor.':`Borca giden para: ${ayAd(0)} ${tl(aylikButce(0))}, ${ayAd(1)} ${tl(aylikButce(1))}, sonrası ayda ${tl(aylikButce(2))} (gelir − nakit giderler). Kartla yaptığın harcamalar kart borcuna eklenir. ${ana.bitis!=null?`Borç ${ana.bitis} ayda biter, sonra her ay sadece o ayın harcamasını tamamen ödersin, faiz yok.`:'Bu bütçeyle borç 10 yılda bile bitmiyor.'}`;
  const mx=Math.max(1,...ana.aylar.map(a=>a.bak.reduce((x,y)=>x+y,0)));
  $('grafik').innerHTML=ana.aylar.slice(0,Math.min(bitAy,36)).map((a,m)=>{const t=a.bak.reduce((x,y)=>x+y,0),f=a.faiz.reduce((x,y)=>x+y,0);return`<div class="bar"><span>${ayAd(m).replace(/ 20/,' ’')}</span><span style="display:flex"><i style="width:${t/mx*100}%"></i><i class="f" style="width:${f/mx*100}%"></i></span><span>${tl(t)}</span></div>`}).join('')+(bitAy>36?'<p class="alt">İlk 36 ay gösteriliyor.</p>':'')+'<p class="alt">Kırmızı: ay başı borç · Sarı: o ay yanan faiz</p>';
  $('plan').innerHTML=`<thead><tr><th class="name">Ay</th>${bors.map(b=>`<th>${esc(b.ad)}</th>`).join('')}<th>Toplam ödeme</th><th>Faiz</th><th>Kalan borç</th></tr></thead><tbody>${ana.aylar.slice(0,Math.min(bitAy,60)).map((a,m)=>{const od=a.od.reduce((x,y)=>x+y,0),f=a.faiz.reduce((x,y)=>x+y,0),kal=a.bak.reduce((x,y)=>x+y,0)-od;return`<tr><td class="name">${ayAd(m)}</td>${a.od.map((o,i)=>`<td title="Borç ${tl(a.bak[i])}">${o>0.5?tl(o):'–'}</td>`).join('')}<td><b>${tl(od)}</b></td><td class="bad">${tl(f)}</td><td>${tl(Math.max(0,kal))}</td></tr>`}).join('')}</tbody>`;
